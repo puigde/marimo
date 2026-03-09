@@ -102,7 +102,11 @@ def _get_network_url(url: str) -> str:
 def _colorized_url(url_string: str) -> str:
     from urllib.parse import urlparse
 
+    # Non-HTTP URLs (e.g. "unix:/path/to/socket") are returned as-is.
     url = urlparse(url_string)
+    if url.hostname is None:
+        return bold(url_string)
+
     if url.query:
         query = muted(f"?{url.query}")
     else:

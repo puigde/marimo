@@ -111,6 +111,12 @@ class AppStateBase:
         return True
 
     @property
+    def uds(self) -> Optional[str]:
+        if hasattr(self.state, "uds"):
+            return self.state.uds
+        return None
+
+    @property
     def html_head(self) -> Optional[str]:
         if hasattr(self.state, "html_head"):
             return cast(Optional[str], self.state.html_head)

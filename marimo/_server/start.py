@@ -5,7 +5,7 @@ import os
 import re
 import subprocess
 import threading
-from typing import Optional
+from typing import Any, Optional
 
 import uvicorn
 
@@ -183,6 +183,7 @@ def start(
     asset_url: Optional[str] = None,
     timeout: Optional[float] = None,
     sandbox_mode: SandboxMode | None = None,
+    uds: Optional[str] = None,
 ) -> None:
     """
     Start the server.
@@ -199,9 +200,14 @@ def start(
         # prevents connecting to old servers.
         skew_protection = False
 
-    # Find a free port if none is specified
-    # if the user specifies a port, we don't try to find a free one
-    port = port or find_free_port(DEFAULT_PORT, addr=host)
+    # When binding to a Unix domain socket, host:port are unused.
+    if uds:
+        port = 0
+        headless = True
+    else:
+        # Find a free port if none is specified
+        # if the user specifies a port, we don't try to find a free one
+        port = port or find_free_port(DEFAULT_PORT, addr=host)
 
     # This is the path that will be used to read the project configuration
     start_path: Optional[str] = None
@@ -315,6 +321,7 @@ def start(
         mcp_server_enabled=mcp_enabled,
         skew_protection=skew_protection,
         enable_auth=enable_auth,
+        uds=uds,
     )
     init_state.apply(app.state)
 
@@ -351,6 +358,10 @@ def start(
     # does, so force asyncio.
     loop_policy = edit_loop_policy if mode == SessionMode.EDIT else "auto"
 
+    uvicorn_kwargs: dict[str, Any] = {}
+    if uds:
+        uvicorn_kwargs["uds"] = uds
+
     server = uvicorn.Server(
         uvicorn.Config(
             app,
@@ -370,6 +381,7 @@ def start(
             # loop can take an arbitrary string but mypy is complaining
             # expecting it to be a Literal
             loop=loop_policy,  # type:ignore[arg-type]
+            **uvicorn_kwargs,
         )
     )
     app.state.server = server

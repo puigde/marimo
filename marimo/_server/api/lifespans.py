@@ -169,7 +169,7 @@ async def logging(app: Starlette) -> AsyncIterator[None]:
             url=_startup_url(state),
             run=manager.mode == SessionMode.RUN,
             new=file_router.get_unique_file_key() == AppFileRouter.NEW_FILE,
-            network=state.host == "0.0.0.0",
+            network=state.host == "0.0.0.0" and not state.uds,
         )
 
         print_experimental_features(state.config_manager.get_config())
@@ -215,6 +215,12 @@ async def etc(app: Starlette) -> AsyncIterator[None]:
 
 
 def _startup_url(state: AppStateBase) -> str:
+    if state.uds:
+        url = f"unix:{state.uds}"
+        if AuthToken.is_empty(state.session_manager.auth_token):
+            return url
+        return f"{url} (token: {str(state.session_manager.auth_token)})"
+
     host = state.host
     port = state.port
     try:
@@ -243,6 +249,12 @@ def _startup_url(state: AppStateBase) -> str:
 
 
 def _mcp_startup_url(state: AppStateBase) -> str:
+    if state.uds:
+        url = f"unix:{state.uds}{state.base_url}/mcp/server"
+        if AuthToken.is_empty(state.session_manager.auth_token):
+            return url
+        return f"{url} (token: {str(state.session_manager.auth_token)})"
+
     host = state.host
     port = state.port
     base_url = state.base_url
