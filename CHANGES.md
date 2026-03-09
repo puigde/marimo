@@ -43,33 +43,49 @@ kernel-enforced access control with zero auth friction. Combined with
 
 ## Status
 
-### Must do before PR
+### Before PR: dev environment + checks
 
-- [ ] Sign marimo CLA (comment on PR)
-- [ ] Run `make py-check` (lint + typecheck)
-- [ ] Run `make py-test` — check for regressions
-- [ ] Add unit tests for:
-  - `start()` with `uds` set → verifies `port=0`, `headless=True`
+Marimo uses `pixi` (or `hatch`) for dev environment management.
+
+```bash
+# Setup (one-time)
+pixi shell            # or: hatch shell
+make fe && make py    # install frontend + python deps
+
+# Required checks (must pass before PR)
+make py-check         # lint + typecheck + format (ruff, mypy)
+make py-test          # python unit tests (pytest)
+make fe-check         # frontend lint + typecheck (biome, tsc)
+make check            # all of the above
+
+# Optional
+uvx pre-commit install   # auto-check on commit
+```
+
+- [ ] Run `make py-check` — fix any lint/typecheck issues
+- [ ] Run `make py-test` — ensure no regressions
+- [ ] Add unit tests (pytest) for:
   - `_startup_url()` / `_mcp_startup_url()` with UDS state
   - `_colorized_url()` with `unix:` URL
-- [ ] Review CONTRIBUTING.md requirements and adjust code style if needed
-- [ ] Write PR description following upstream conventions
+- [ ] Sign CLA: comment `I have read the CLA Document and I hereby sign the CLA` on the PR
+- [ ] Remove this `CHANGES.md` before PR (move relevant bits to PR description)
 
-### Must test manually
+### Manual testing
 
 - [ ] `marimo edit notebook.py --uds /tmp/test.sock --headless` — socket created
 - [ ] `curl --unix-socket /tmp/test.sock http://localhost/` — serves HTML
 - [ ] `ls -la /tmp/test.sock` — check permissions (uvicorn sets 0o666)
 - [ ] `tailscale serve unix:/tmp/test.sock` — HTTPS endpoint works
-- [ ] WebSocket test — cells execute through tailscale serve
-- [ ] `marimo run notebook.py --uds /tmp/test.sock` — works in run mode
+- [ ] WebSocket — cells execute through tailscale serve
+- [ ] `marimo run notebook.py --uds /tmp/test.sock` — run mode works
 - [ ] `marimo edit --uds /tmp/test.sock` (no file) — directory mode works
-- [ ] `--uds` combined with `--port` — port silently ignored, no crash
+- [ ] `--uds` + `--port` combined — port silently ignored, no crash
 - [ ] Auth token printed in startup message for UDS mode
+- [ ] Permission isolation: other user gets "Permission denied" on socket
 
 ### Known limitations (acceptable)
 
 - `tutorial` command does not support `--uds` (intentional)
-- No Windows support (UDS not available on Windows; uvicorn also excludes it)
-- No socket path validation (length, parent dir existence) — uvicorn errors are clear enough
-- Cookie suffix is `_0` for all UDS instances — cosmetic, one instance at a time
+- No Windows support (UDS unavailable; uvicorn also excludes it)
+- No socket path validation (length, parent dir) — uvicorn errors are clear enough
+- Cookie suffix is `_0` for all UDS instances — one instance at a time by design
